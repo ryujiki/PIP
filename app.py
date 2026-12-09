@@ -271,7 +271,25 @@ def methods_page(panel, counts, end, source):
 def run():
     """Load the snapshot and open the research section selected in the sidebar."""
     st.set_page_config(page_title="Digital Economy Analytics", layout="wide")
-    st.html("<style>.stMainBlockContainer { padding-top: 3.5rem; }</style>")
+    st.html("""
+        <style>
+            .stMainBlockContainer { padding-top: 3.5rem; }
+            [data-testid="stSidebar"] [role="radiogroup"] { gap: .28rem; }
+            [data-testid="stSidebar"] [role="radiogroup"] label {
+                align-items: center;
+                width: 100%;
+                padding: .62rem .6rem;
+                border: 1px solid transparent;
+                border-radius: .55rem;
+            }
+            [data-testid="stSidebar"] [role="radiogroup"] label:hover { background: #1b3043; }
+            [data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {
+                background: #1c3846;
+                border-color: #335963;
+            }
+            [data-testid="stSidebar"] [role="radiogroup"] label p { font-size: .94rem; font-weight: 550; }
+        </style>
+    """)
     try:
         # The local CSV is small and can be read directly on each interaction.
         panel, source = load_data()
@@ -283,7 +301,7 @@ def run():
 
     with st.sidebar:
         st.header("Digital Economy Analytics")
-        view = st.radio("Sections", VIEWS)
+        view = st.radio("Sections", VIEWS, label_visibility="collapsed")
         st.divider()
         st.caption(f"{START_YEAR}–{end} · University of Hohenheim")
         st.markdown(f"[World Bank data documentation]({WORLD_BANK})")
