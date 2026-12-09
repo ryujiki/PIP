@@ -1,6 +1,9 @@
 [browser]
 gatherUsageStats = false
 
+[client]
+toolbarMode = "minimal"
+
 [theme]
 base = "light"
 backgroundColor = "#f3f6fa"

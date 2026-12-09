@@ -21,6 +21,8 @@ MIN_COVERAGE = 0.80
 API_URL = "https://api.worldbank.org/v2"
 INDICATORS = {"internet": "IT.NET.USER.ZS", "gdp": "NY.GDP.PCAP.KD"}
 CACHE = Path(__file__).resolve().parent / "data" / "world_bank.csv"
+BAND_COLORS = {"Below 20%": "#087c72", "20% to under 50%": "#496eaa", "50% and above": "#a05b23"}
+STARTING_BANDS = list(BAND_COLORS)
 
 
 def fetch_pages(session, endpoint, **parameters):
@@ -177,6 +179,8 @@ def load_data(refresh=False, cache_path=CACHE):
 
 def coverage(panel):
     """Count observed and missing indicator values by year, including complete pairs."""
+    # A row counts as paired only if both values are present for that economy
+    # in the same year. The full grid keeps the denominator consistent.
     data = panel.assign(paired=panel[["internet", "gdp"]].notna().all(axis=1))
     counts = data.groupby("year").agg(
         economies=("code", "size"), internet=("internet", "count"),
@@ -190,6 +194,8 @@ def coverage(panel):
 
 def select_end_year(counts, minimum=MIN_COVERAGE):
     """Pick the latest year meeting the common coverage threshold for both indicators."""
+    # Four in five economies gives us broad reach while allowing some missing values
+    # in the most recent years. The same rule is applied to every candidate year.
     eligible = counts.loc[(counts.index > START_YEAR) & (counts["paired_share"] >= minimum)]
     if eligible.empty:
         raise ValueError(f"No year after {START_YEAR} has at least {minimum:.0%} coverage for both indicators.")
@@ -198,6 +204,8 @@ def select_end_year(counts, minimum=MIN_COVERAGE):
 
 def correlations(x, y):
     """Return Pearson and Spearman coefficients using the same paired observations."""
+    # Align both series by their row index. A constant series has no variation
+    # to compare and very small samples cannot meet our minimum of three pairs.
     pairs = pd.concat([x.rename("x"), y.rename("y")], axis=1).dropna()
     if len(pairs) < 3 or pairs["x"].nunique() < 2 or pairs["y"].nunique() < 2:
         return {"pearson": np.nan, "spearman": np.nan}
@@ -219,23 +227,33 @@ def prosperity(panel, year):
 
 def growth(panel, start, end):
     """Return endpoint changes and correlations, including a baseline adjustment."""
-    columns = ["code", "economy", "region", "internet", "gdp"]
+    columns = ["code", "economy", "internet", "gdp"]
     first = panel.loc[panel["year"].eq(start), columns].dropna()
     last = panel.loc[panel["year"].eq(end), ["code", "internet", "gdp"]].dropna()
+    # Join complete endpoints by economy so both changes describe the same place.
     sample = first.merge(last, on="code", suffixes=("_start", "_end"), validate="one_to_one")
 
+    # Internet use is a share, so subtraction gives percentage points. For GDP,
+    # dividing by the start value makes changes comparable across income levels.
     sample["internet_gain"] = sample["internet_end"] - sample["internet_start"]
     sample["gdp_growth"] = 100 * (sample["gdp_end"] / sample["gdp_start"] - 1)
+    # Use the same starting bands in the scatterplot and the group comparison.
+    # The bins include 0% and 100%, with 20% and 50% in the higher bands.
+    sample["baseline"] = pd.cut(
+        sample["internet_start"], bins=[0, 20, 50, 101], labels=STARTING_BANDS, right=False,
+    )
     stats = correlations(sample["internet_gain"], sample["gdp_growth"])
     stats["adjusted_pearson"] = np.nan
     baseline = sample["internet_start"]
     if len(sample) >= 4 and baseline.nunique() > 1:
-        # Regress both changes on initial internet use and correlate the residuals.
-        # This is a linear adjustment for initial internet use only.
+        # Fit each change against initial internet use. The residual is the actual
+        # change minus the fitted value. Correlating the residuals compares the
+        # changes after accounting for a linear link with starting internet use.
         residuals = []
         for column in ("internet_gain", "gdp_growth"):
             slope, intercept = np.polyfit(baseline, sample[column], 1)
             residuals.append(sample[column] - (intercept + slope * baseline))
+        # Near-zero residual spread can arise from rounding a perfect fit.
         if all(residual.std() > 1e-10 for residual in residuals):
             stats["adjusted_pearson"] = correlations(*residuals)["pearson"]
     return sample, stats
@@ -244,20 +262,24 @@ def growth(panel, start, end):
 def divide(panel, start, end):
     """Return annual internet-use statistics on a fixed, complete economy cohort."""
     years = range(start, end + 1)
+    # Put each economy on one row and each year in one column. Drop an economy
+    # if any year is missing so changes in the spread cannot come from turnover.
     wide = (
         panel.loc[panel["year"].between(start, end)]
         .pivot(index="code", columns="year", values="internet")
         .reindex(columns=years)
         .dropna()
     )
-    # Quantiles use linear interpolation and the SD uses the sample denominator n−1.
+    # Compute each percentile once. Subtract the cutoffs to measure the width
+    # of the central 50% and 80% of economies. SD uses the sample denominator n−1.
+    quantiles = wide.quantile([0.10, 0.25, 0.75, 0.90])
     summary = pd.DataFrame({
         "median": wide.median(),
         "std": wide.std(),
-        "iqr": wide.quantile(0.75) - wide.quantile(0.25),
-        "p90_p10": wide.quantile(0.90) - wide.quantile(0.10),
-        "p10": wide.quantile(0.10),
-        "p90": wide.quantile(0.90),
+        "iqr": quantiles.loc[0.75] - quantiles.loc[0.25],
+        "p90_p10": quantiles.loc[0.90] - quantiles.loc[0.10],
+        "p10": quantiles.loc[0.10],
+        "p90": quantiles.loc[0.90],
     })
     return summary, wide.index
 
@@ -276,13 +298,13 @@ def style_figure(figure, height=355):
     return figure
 
 
-def scatter_figure(sample, question, log_scale=True):
+def scatter_figure(sample, question, log_scale=True, highlights=()):
     """Plot economy points and show the source values in the hover labels."""
     if question == "prosperity":
         figure = px.scatter(
             sample, x="internet", y="gdp", hover_name="economy", log_y=log_scale,
             labels={"internet": "Internet use (% of population)", "gdp": "Real GDP per capita (2015 US$)"},
-            hover_data={"internet": ":.1f", "gdp": ":$,.0f", "region": True},
+            hover_data={"internet": ":.1f", "gdp": ":$,.0f"},
             color_discrete_sequence=["#087c72"],
         )
         figure.update_xaxes(range=[-2, 102], ticksuffix="%")
@@ -291,41 +313,60 @@ def scatter_figure(sample, question, log_scale=True):
             figure.update_yaxes(tickvals=[250, 1000, 5000, 20000, 100000], ticktext=["$250", "$1k", "$5k", "$20k", "$100k"])
         else:
             figure.update_yaxes(tickprefix="$", separatethousands=True)
-    else:
-        # Fixed starting bands make the colors comparable across different filters.
-        sample = sample.assign(
-            baseline=pd.cut(
-                sample["internet_start"], bins=[-1, 20, 50, 101], right=False,
-                labels=["Below 20%", "20% to under 50%", "50% and above"],
+        if highlights:
+            # Plotly expects the dot positions, so derive them from the codes in
+            # the displayed row order. All dots remain part of the same sample.
+            positions = np.flatnonzero(sample["code"].isin(highlights)).tolist()
+            figure.update_traces(
+                selectedpoints=positions,
+                selected=dict(marker=dict(color="#a05b23", size=12, opacity=1)),
+                unselected=dict(marker=dict(opacity=0.35)),
             )
-        )
+    else:
         figure = px.scatter(
             sample, x="internet_gain", y="gdp_growth", hover_name="economy", color="baseline",
-            category_orders={"baseline": ["Below 20%", "20% to under 50%", "50% and above"]},
-            color_discrete_sequence=["#077c70", "#4869ac", "#985b24"],
-            labels={"internet_gain": "Change in internet use (pp)", "gdp_growth": "Change in real GDP per capita (%)",
-                    "baseline": "Initial internet use", "internet_start": "Initial internet use (%)"},
+            category_orders={"baseline": STARTING_BANDS}, color_discrete_map=BAND_COLORS,
+            labels={"internet_gain": "Internet-use increase (percentage points)", "gdp_growth": "Real GDP per capita growth (%)",
+                    "baseline": "Starting internet use", "internet_start": "Starting internet use (%)"},
             hover_data={"internet_gain": ":.1f", "gdp_growth": ":.1f", "internet_start": ":.1f", "baseline": False},
         )
-    figure.update_traces(marker=dict(size=9, opacity=0.76, line=dict(width=0.7, color="white")))
+        figure.update_yaxes(ticksuffix="%")
+    figure.update_traces(marker=dict(size=8, opacity=0.75, line=dict(width=0.6, color="white")))
     return style_figure(figure, height=400)
 
 
+def growth_group_figure(sample):
+    """Compare median income growth across the starting internet-use groups."""
+    # Summarise only groups with data. Each median uses the same matched economies
+    # as the scatterplot; the group count provides context for the comparison.
+    groups = sample.groupby("baseline", observed=True)["gdp_growth"].agg(
+        median_growth="median", economies="size",
+    ).reset_index()
+    figure = px.bar(
+        groups, x="baseline", y="median_growth", color="baseline",
+        category_orders={"baseline": STARTING_BANDS},
+        color_discrete_map=BAND_COLORS,
+        hover_data={"economies": True, "baseline": False, "median_growth": ":.1f"},
+        labels={"baseline": "Starting internet use", "median_growth": "Median real GDP per capita growth (%)",
+                "economies": "Economies"},
+    )
+    figure.update_traces(texttemplate="%{y:.1f}%", textposition="outside", cliponaxis=False)
+    figure.update_layout(showlegend=False)
+    figure.update_yaxes(ticksuffix="%")
+    return style_figure(figure, height=290)
+
+
 def divide_figure(summary, distribution=True):
-    """Plot the median and quantile band, or the three dispersion measures."""
+    """Plot three internet-use percentiles or the supporting dispersion measures."""
     figure = go.Figure()
     years = summary.index
     if distribution:
-        # Fill the space between the lower and upper quantile using two traces.
-        figure.add_scatter(x=years, y=summary["p10"], name="10th percentile",
-                           line=dict(color="#a8d7ce", width=1), showlegend=False,
-                           hovertemplate="%{y:.1f}%<extra>10th percentile</extra>")
-        figure.add_scatter(x=years, y=summary["p90"], name="10th–90th percentile",
-                           line=dict(color="#a8d7ce", width=1), fill="tonexty", fillcolor="rgba(8,124,114,.13)",
-                           hovertemplate="%{y:.1f}%<extra>90th percentile</extra>")
-        figure.add_scatter(x=years, y=summary["median"], name="Median", mode="lines+markers",
-                           line=dict(color="#087c72", width=3), marker=dict(size=6),
-                           hovertemplate="%{y:.1f}%<extra>Median</extra>")
+        lines = [
+            ("p10", "10th percentile", "#496eaa", "dash"),
+            ("median", "Median", "#087c72", "solid"),
+            ("p90", "90th percentile", "#a05b23", "dot"),
+        ]
+        unit = "%"
         figure.update_yaxes(title="Internet use", range=[0, 104], ticksuffix="%")
     else:
         lines = [
@@ -333,16 +374,19 @@ def divide_figure(summary, distribution=True):
             ("iqr", "Interquartile range", "#5574b1", "dash"),
             ("std", "Standard deviation", "#a36730", "dot"),
         ]
-        for column, label, color, dash in lines:
-            figure.add_scatter(x=years, y=summary[column], name=label, mode="lines+markers",
-                               line=dict(color=color, width=2.5, dash=dash), marker=dict(size=5),
-                               hovertemplate="%{y:.1f} pp<extra>" + label + "</extra>")
+        unit = " pp"
         figure.update_yaxes(title="Spread (percentage points)", rangemode="tozero")
+    for column, label, color, dash in lines:
+        figure.add_scatter(
+            x=years, y=summary[column], name=label, mode="lines+markers",
+            line=dict(color=color, width=2.5, dash=dash), marker=dict(size=4),
+            hovertemplate="%{y:.1f}" + unit + "<extra>" + label + "</extra>",
+        )
     figure.update_xaxes(tickmode="linear", dtick=2 if len(years) > 8 else 1)
     figure.update_layout(hovermode="x unified")
-    styled = style_figure(figure)
-    styled.update_layout(margin_t=50)
-    return styled
+    figure = style_figure(figure)
+    figure.update_layout(margin_t=50)
+    return figure
 
 
 if __name__ == "__main__":

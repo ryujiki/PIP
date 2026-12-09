@@ -4,6 +4,8 @@ OpenAI Codex helped plan and implement this project from the student's written b
 
 Codex generated and revised the Python source, dashboard layout, English notebook explanations, README and automated tests. It ran the data download, calculated the reported statistics and helped interpret the computed results. The research observations come from the World Bank Indicators API. Synthetic observations are used only in unit tests with known expected answers.
 
+For the revision, Codex simplified the dashboard and documented the displayed measures in German. It compared the stored dataset with a fresh API retrieval and used Chrome to check the revised presentation.
+
 The implementation was based on the programming methods listed in the written brief. The separate lecture materials were unavailable during implementation.
 
 ## Template for the student's critical reflection

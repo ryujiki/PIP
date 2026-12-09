@@ -2,13 +2,31 @@
 
 **Digitalization and Economic Development: A Data-Driven Cross-Country Analysis Using Python**
 
-Projekt für *Practical Introduction to Programming with Python (1511-501)* an der Universität Hohenheim. Das englische [Notebook](analysis.ipynb) enthält die wissenschaftliche Analyse. Das Streamlit-Dashboard macht dieselben Daten mit Filtern und interaktiven Diagrammen zugänglich.
+Projekt für *Practical Introduction to Programming with Python (1511-501)* an der Universität Hohenheim. Das englische [Notebook](analysis.ipynb) enthält die wissenschaftliche Analyse. Das Streamlit-Dashboard führt von der Forschungsfrage über die Kennzahlen und Diagramme zur Antwort.
 
-## Ergebnisse für 2010–2024
+## Kennzahlen für die Präsentation
 
-- **Internet und Wohlstand.** In 180 Volkswirtschaften war die Rangkorrelation zwischen Internetnutzung und realem BIP pro Kopf 2024 positiv (Spearman ρ = 0,855). Pearson r lag bei 0,477 mit den BIP-Werten und bei 0,843 mit ihrem Logarithmus.
-- **Digitalisierung und Wachstum.** Für 176 Volkswirtschaften lagen beide Indikatoren zu beiden Zeitpunkten vor. Der lineare Zusammenhang zwischen Internetzuwachs und realem BIP-Wachstum pro Kopf war nach Anpassung für die anfängliche Internetnutzung schwach (r = 0,172).
-- **Digitale Kluft.** Für dieselben 167 Volkswirtschaften stieg die mediane Internetnutzung von 29,9 % auf 82,5 %. Der Abstand zwischen dem 90. und 10. Perzentil sank von 73,7 auf 63,7 Prozentpunkte. Auch der Interquartilsabstand und die Standardabweichung gingen zurück.
+| Kennzahl | Ergebnis im gespeicherten Datensatz | So kannst du sie erklären |
+|---|---|---|
+| Economies covered | 180 von 217 im Jahr 2024 | Für 180 Volkswirtschaften liegen im selben Jahr Angaben zur Internetnutzung und zum realen BIP pro Kopf vor. |
+| Median internet use | 82,5 % im Jahr 2024 bei 167 Volkswirtschaften | Das ist der mittlere Bevölkerungsanteil mit Internetnutzung in der Gruppe, für die jedes Jahr Daten vorliegen. |
+| Median real GDP per capita growth | +25,5 % von 2010 bis 2024 bei 176 Volkswirtschaften | Die Hälfte der Volkswirtschaften mit vollständigen Anfangs- und Endwerten wuchs pro Person um etwa 25,5 % oder weniger, die andere Hälfte um etwa 25,5 % oder mehr. Die Zahl gilt für den gesamten Zeitraum. |
+| Digital divide change | −9,9 Prozentpunkte von 2010 bis 2024 bei 167 Volkswirtschaften | Der Abstand zwischen dem Niveau am unteren Zehntel und dem Niveau am oberen Zehntel sank von rund 73,7 auf 63,7 Prozentpunkte. Die Veränderung wird vor dem Runden berechnet. |
+| Median internet adoption increase | +40,0 Prozentpunkte von 2010 bis 2024 bei 176 Volkswirtschaften | Für jede Volkswirtschaft wird die Differenz der Internetnutzungsanteile berechnet. Der Median ist der mittlere dieser Zuwächse. |
+| Spearman correlation | +0,855 für Wohlstand (2024) und +0,231 für Wachstum (2010–2024) | Spearman vergleicht Rangplätze und hat keine Einheit. +1 steht für dieselbe Reihenfolge, −1 für die umgekehrte Reihenfolge. Der Zusammenhang mit Einkommensniveau ist in diesen Daten deutlich stärker als der Zusammenhang mit Einkommenswachstum. |
+| 10. und 90. Perzentil | 2,9 % und 76,5 % im Jahr 2010, 32,0 % und 95,8 % im Jahr 2024 | Das 10. Perzentil markiert die Schwelle für das untere Zehntel der Volkswirtschaften. Das 90. Perzentil markiert die Schwelle zum obersten Zehntel. |
+
+Die drei Forschungsfragen haben eigene Stichproben, weil sie unterschiedliche Beobachtungen benötigen. Die Wohlstandsanalyse braucht beide Indikatoren in einem Jahr. Die Wachstumsanalyse braucht beide Indikatoren am Anfang und Ende. Die Analyse der digitalen Kluft folgt über alle Jahre denselben Volkswirtschaften und braucht dafür jedes Jahr die Internetnutzung.
+
+## Aufbau des Dashboards
+
+- **Startseite.** Vier Kennzahlen mit Einheiten, Zeiträumen und Stichprobengrößen. Darunter stehen die drei aus den Daten berechneten Antworten.
+- **Internet und Wohlstand.** Ein Punkt pro Volkswirtschaft, Werte beim Darüberfahren und eine Länderauswahl zum Hervorheben. Für das BIP ist eine logarithmische oder lineare Achse verfügbar. Die Pearson-Werte stehen im aufklappbaren Methodenbereich.
+- **Digitalisierung und Wachstum.** Ein Streudiagramm mit drei Gruppen nach anfänglicher Internetnutzung und ein Balkendiagramm mit dem Medianwachstum pro Gruppe. Bei Bedarf vergrößert die Detailansicht den mittleren Bereich der BIP-Wachstumswerte. Guyana liegt bei +579,7 % und zählt auch in der Detailansicht in allen Berechnungen mit. Die für die anfängliche Internetnutzung bereinigte Korrelation (r = 0,172) steht im Notebook.
+- **Digitale Kluft.** Drei Linien zeigen das untere Zehntel, den Median und das obere Zehntel. Eine Tabelle vergleicht Anfang, Ende und Veränderung. Interquartilsabstand und Standardabweichung stehen im Notebook.
+- **Methodik.** Die Abdeckungstabelle erklärt die Stichproben und die Regeln für fehlende Werte. Der Datenstand ist dokumentiert und die CSV ist abrufbar.
+
+Die Oberfläche verwendet Streamlit-Standardkomponenten mit dem vorhandenen Farbschema. Die Diagramme greifen auf dieselben Analysefunktionen wie das Notebook zurück.
 
 ## Start unter Windows
 
@@ -56,7 +74,7 @@ Die Anwendung vergleicht Internetnutzung und reales BIP pro Kopf für einzelne W
 | `main.py` | Daten abrufen, bereinigen, analysieren und Diagramme erzeugen |
 | `analysis.ipynb` | Forschungsfragen, Methoden, berechnete Ergebnisse und Diskussion |
 | `data/world_bank.csv` | Gespeicherte WDI-Beobachtungen mit Länderkennung, Region, Jahr und Abrufdatum |
-| `app.py` | Navigation, Filter und Darstellung der gemeinsamen Analyse |
+| `app.py` | Streamlit-Ansichten, Erklärungen, Diagramme und Länderhervorhebung |
 | `.streamlit/config.toml` | Farben der Streamlit-Oberfläche und Browser-Einstellung |
 | `test_main.py` | Automatische Prüfungen für Abruf, Datenauswahl, Berechnung und Offline-Fallback |
 | `requirements.txt` | Python-Abhängigkeiten für Analyse, Notebook und Dashboard |
@@ -66,8 +84,8 @@ Die Anwendung vergleicht Internetnutzung und reales BIP pro Kopf für einzelne W
 
 1. `load_data()` prüft die vorhandene CSV. Bei einem Refresh oder fehlender gültiger CSV ruft es die Metadaten und beide Datenreihen ab. `fetch_pages()` verwendet das von der API gelieferte Seitenende. Bei einem vorübergehenden HTTP- oder Verbindungsfehler wartet die Funktion kurz und versucht es erneut.
 2. `prepare_panel()` erstellt eine Zeile pro Volkswirtschaft und Jahr. Der Schlüssel besteht aus dem dreistelligen Code und dem Jahr. Identische doppelte Beobachtungen werden zusammengefasst. Widersprüche lösen einen Fehler aus. `validate_panel()` prüft unter anderem die erwarteten Spalten, das Jahresraster und die Wertebereiche.
-3. `coverage()` zählt pro Jahr die verfügbaren Internet- und BIP-Werte, die fehlenden Werte und die vollständigen Paare. `select_end_year()` wählt das jüngste Jahr, in dem für mindestens 80 % der Volkswirtschaften beide Werte vorliegen.
-4. `prosperity()`, `growth()` und `divide()` bilden die Stichproben für die drei Forschungsfragen. `correlations()` berechnet Pearson und Spearman. `scatter_figure()` und `divide_figure()` zeichnen die gemeinsamen Plotly-Diagramme. Das Dashboard ruft die Funktionen mit der ausgewählten Region, den Volkswirtschaften oder Jahren auf.
+3. `coverage()` zählt die verfügbaren Internet- und BIP-Werte, die fehlenden Werte und die vollständigen Paare. `select_end_year()` wählt das jüngste Jahr, in dem mindestens vier von fünf Volkswirtschaften beide Werte melden. Diese Projektregel verbindet eine breite Abdeckung mit möglichst aktuellen Zahlen, weil einzelne Meldungen später vorliegen können. 2024 erfüllen 180 von 217 Volkswirtschaften die Bedingung (82,9 %).
+4. `prosperity()`, `growth()` und `divide()` bilden die Stichproben. `correlations()` berechnet Pearson und Spearman. Die Plotly-Funktionen zeichnen Streudiagramme, Linien und den Balkenvergleich. Länderhervorhebung und Detailzoom ändern die Darstellung der gemeinsamen Stichprobe.
 
 Der Anwendungscode arbeitet mit Funktionen, Listen, Dictionaries und Tabellen. `AnalysisTests` ist die einzige selbst geschriebene Klasse. Sie bündelt die Tests und richtet ihre Beispieldaten über die Standardbibliothek `unittest` ein.
 
@@ -83,4 +101,8 @@ Der Anwendungscode arbeitet mit Funktionen, Listen, Dictionaries und Tabellen. `
 | Warum dieselben Volkswirtschaften über alle Jahre? | Sonst könnte sich der gemessene Abstand schon dadurch ändern, dass Länder aus der Stichprobe herausfallen. |
 | Was sagt eine Korrelation über Ursachen? | Sie beschreibt einen Zusammenhang. Andere Faktoren wie Einkommen, Bildung, staatliche Investitionen oder Infrastruktur könnten beide Größen beeinflussen. |
 
-Die Anforderungen aus der bereitgestellten Projektbeschreibung sind eingearbeitet. Separate Vorlesungsunterlagen lagen bei der Umsetzung nicht vor. Die ausführliche Projektvorgabe wurde laut Brief für den 16. Dezember 2026 angekündigt.
+## Abgabe
+
+Für die Abgabe eignet sich das [ZIP der Projektdateien auf GitHub](https://github.com/ryujiki/PIP/archive/refs/heads/main.zip). Es enthält die versionierten Quellen, den CSV-Datensatz und das ausgeführte Notebook. Die lokale Python-Umgebung, Git-Metadaten, Python-Caches und temporären Dateien gehören nur zur Arbeitsumgebung.
+
+Separate Vorlesungsunterlagen lagen bei der Überarbeitung nicht vor.
